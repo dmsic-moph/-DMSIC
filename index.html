@@ -41,6 +41,7 @@ main{flex:1;width:100%;max-width:960px;margin:-56px auto 0;padding:0 16px 40px}
 .dl:hover{text-decoration:underline}
 .ver{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:12.5px;font-weight:600;color:#0f3a6b;background:#eef3fa;border-radius:999px;padding:3px 10px}
 .ver::before{content:"";width:7px;height:7px;border-radius:50%;background:#2e8b57}
+.vers{display:flex;flex-wrap:wrap;gap:4px}.vers .ver{white-space:nowrap;font-size:11.5px;padding:3px 7px;gap:4px}.vers .ver::before{width:6px;height:6px}
 footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px}
 </style>
 <style id="dmsn-css">
@@ -81,7 +82,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px}
     <a class="card" href="nlem-search.html">
       <div class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
       <h2>ค้นหายา NLEM 2569</h2>
-      <span class="ver" data-src="nlem-search.html" data-pat="meta">TMT 2 พ.ย. 2569</span>
+      <div class="vers"><span class="ver" data-src="nlem-search.html" data-pat="price" title="ราคากลางยา ตามประกาศลงวันที่ 16 พ.ย. 2569">ราคากลาง 16 พ.ย. 69</span><span class="ver" data-src="nlem-search.html" data-pat="tmts" title="ข้อมูลยี่ห้อและรหัสยา TPU / GPU จาก TMT ฉบับ 7 ธ.ค. 2569 (อัปเดตทุกเดือน)">TMT 7 ธ.ค. 69</span></div>
       <p>บัญชียาหลักแห่งชาติ พ.ศ. 2569 พร้อมรหัส TPU / GPU (TMT) และราคากลางยา ค้นหาได้ทั้งชื่อยา ชื่อการค้า ผู้ผลิต และรหัส</p>
       <span class="go">เปิดใช้งาน →</span>
     </a>
@@ -95,7 +96,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px}
     <a class="card" href="tpu-gpu-match.html">
       <div class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></div>
       <h2>ระบบจับคู่ยา TPU → GPU</h2>
-      <span class="ver" data-src="tpu-gpu-match.html" data-pat="meta">TMT 2 พ.ย. 2569</span>
+      <span class="ver" data-src="tpu-gpu-match.html" data-pat="tmts" title="รหัสยามาตรฐาน TMT (อัปเดตทุกเดือน)">TMT 7 ธ.ค. 69</span>
       <p>ค้นหายาด้วยชื่อสามัญ ชื่อการค้า หรือรหัส และวางรหัส TPU ครั้งละหลายรายการเพื่อจับคู่กับ GPU พร้อมบอกว่ายาอยู่ในบัญชียาหลักหรือไม่ ดาวน์โหลดผลเป็น Excel ได้</p>
       <span class="go">เปิดใช้งาน →</span>
     </a>
@@ -108,8 +109,10 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px}
 
 <script>
 (function(){
- var P={meta:/<meta name="data-version" content="([^"]+)"/,asof:/"months":\[[^\]]*\],"asof":"([^"]+)"/};
- var fmt={meta:function(v){return v},asof:function(v){return "ข้อมูล ณ "+v}};
+ var P={meta:/<meta name="data-version" content="([^"]+)"/,tmts:/<meta name="data-version" content="([^"]+)"/,price:/ราคากลางยา ลงวันที่ (\d{1,2} [^\s<"·]+ \d{4})/,asof:/"months":\[[^\]]*\],"asof":"([^"]+)"/};
+ var yy=function(v){return v.replace(/(\d{2})(\d{2})\s*$/,"$2")};
+ var fmt={meta:function(v){return v},tmts:function(v){return yy(v)},price:function(v){return "ราคากลาง "+yy(v)},asof:function(v){return "ข้อมูล ณ "+v}};
+ var tip={tmts:function(v){return "ข้อมูลยี่ห้อและรหัสยา TPU / GPU จาก "+v.replace("TMT","TMT ฉบับ")+" (อัปเดตทุกเดือน)"},price:function(v){return "ราคากลางยา ตามประกาศลงวันที่ "+v}};
  document.querySelectorAll(".ver[data-src]").forEach(function(el){
   var re=P[el.dataset.pat];if(!re||!window.fetch||!window.TextDecoder)return;
   fetch(el.dataset.src,{cache:"no-cache"}).then(function(r){
@@ -117,7 +120,7 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px}
    var rd=r.body.getReader(),dec=new TextDecoder(),buf="",seen=0;
    function step(){return rd.read().then(function(x){
      if(x.done)return;seen+=x.value.length;buf+=dec.decode(x.value,{stream:true});
-     var m=buf.match(re);if(m){el.textContent=fmt[el.dataset.pat](m[1]);rd.cancel();return}
+     var m=buf.match(re);if(m){el.textContent=fmt[el.dataset.pat](m[1]);if(tip[el.dataset.pat])el.title=tip[el.dataset.pat](m[1]);rd.cancel();return}
      buf=buf.slice(-2000);
      if(seen>3e6){rd.cancel();return}return step();});}
    return step();}).catch(function(){});
