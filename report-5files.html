@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="th"><head>
-<meta name="dmsic-build" content="report5-updater v2.0 (9 ธ.ค. 2569) · ข้อมูล ณ 15 ธ.ค. 69 · สร้างเมื่อ 2026-12-15T03:05:56.014Z">
+<meta name="dmsic-build" content="report5-updater v2.1 (15 ธ.ค. 2569) · ข้อมูล ณ 15 ธ.ค. 69 · สร้างเมื่อ 2026-12-15T03:05:56.014Z">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230f3a6b%27/%3E%3Cg transform=%27rotate(-45 32 32)%27%3E%3Crect x=%2714%27 y=%2724%27 width=%2736%27 height=%2716%27 rx=%278%27 fill=%27%23fff%27/%3E%3Crect x=%2732%27 y=%2724%27 width=%2718%27 height=%2716%27 rx=%270%27 fill=%27%2380b3ef%27/%3E%3Crect x=%2742%27 y=%2724%27 width=%278%27 height=%2716%27 rx=%274%27 fill=%27%2380b3ef%27/%3E%3C/g%3E%3C/svg%3E">
@@ -420,11 +420,13 @@ function finishDB(o){
 function defaultMonth(db){return 'ALL';} // ตามสูตรไฟล์สรุป: นับการส่ง "อย่างน้อย 1 ครั้งในปีงบประมาณ"
 
 /* ---------- compute ---------- */
+// DRUG LIST, PURCHASE PLAN: ส่งครั้งเดียวในปีงบ (เดือนใดก็ได้) ถือว่าส่งแล้ว — มุมมองรายเดือนนับที่ส่งตั้งแต่ ต.ค. ถึงเดือนที่เลือก
+const ONCE_FILES=new Set(['DRUG LIST','PURCHASE PLAN']);
 function isBig(h){const s=short(h.name);return BIG_NAMES.has(s)||s===h.prov;}
 function rows(region){
   const m=STATE.month;
   return DB.hosp.filter(h=>(region==null||h.region===region)&&(STATE.incOut||!h.excluded)).map(h=>{
-    const s={};FILES.forEach(f=>{const x=h.sent[f]||{};s[f]=m==='ALL'?DB.months.some(mm=>x[mm]):!!x[m];});
+    const s={};FILES.forEach(f=>{const x=h.sent[f]||{};s[f]=m==='ALL'?DB.months.some(mm=>x[mm]):(ONCE_FILES.has(f)?DB.months.some(mm=>mm<=m&&x[mm]):!!x[m]);});
     // ตามเวลา (สูตรไฟล์สรุป คอลัมน์ U/V): DRUG LIST, PURCHASE PLAN ส่งอย่างน้อย 1 ครั้ง; RECEIPT, DISTRIBUTION, INVENTORY ส่งครบทุกเดือนตั้งแต่ ต.ค. ถึงเดือนตัดยอด
     const any=f=>Object.values(h.sent[f]||{}).some(Boolean);
     const timely=DB.required.length>0&&any('DRUG LIST')&&any('PURCHASE PLAN')&&['RECEIPT','DISTRIBUTION','INVENTORY'].every(f=>DB.required.every(mm=>(h.sent[f]||{})[mm]));
@@ -442,7 +444,7 @@ function stats(H){
 const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'–';
 const pc0=(a,b)=>b?Math.round(a/b*100):0;
 function regionList(){return [...new Set(DB.hosp.map(h=>h.region))].sort((a,b)=>a-b);}
-function aaInfo(){const m=STATE.month;const sent=DB.aa.filter(a=>FILES.some(f=>{const x=a.sent[f]||{};return m==='ALL'?Object.values(x).some(Boolean):x[m];}));return {tot:DB.aa.length,sent:sent.length};}
+function aaInfo(){const m=STATE.month;const sent=DB.aa.filter(a=>FILES.some(f=>{const x=a.sent[f]||{};return m==='ALL'?Object.values(x).some(Boolean):(ONCE_FILES.has(f)?Object.entries(x).some(([mm,v])=>v&&mm<=m):x[m]);}));return {tot:DB.aa.length,sent:sent.length};}
 
 /* ---------- insights (shared by page + pptx) ---------- */
 function regionInsights(H,S){
@@ -744,7 +746,7 @@ $('btnXlsx').onclick=async()=>{
   const H=rows(r);
   const TL='ส่งครบและตามเวลา (ทั้งปี)';
   const data=H.map(h=>({'เขต':h.region,'จังหวัด':h.prov,'รหัสรพ.':h.code,'ชื่อรพ.':h.name,...Object.fromEntries(FILES.map(f=>[f,h.s[f]?'ส่ง':'-'])),'จำนวนแฟ้มที่ส่ง':h.n,'สถานะ':h.n===0?'ยังไม่ส่ง':h.n===5?'ส่งครบ':'ส่งไม่ครบ',[TL]:h.timely?'ใช่':'','รพ.ศ./รพ.ท. (โดยประมาณ)':h.big?'ใช่':''}));
-  const PER=STATE.month==='ALL'?'ข้อมูลสะสมทั้งปีงบประมาณ (ส่งอย่างน้อย 1 ครั้ง)':'ข้อมูลเดือน '+mLabel(STATE.month)+' (นับเฉพาะที่ส่งในเดือนนี้)';
+  const PER=STATE.month==='ALL'?'ข้อมูลสะสมทั้งปีงบประมาณ (ส่งอย่างน้อย 1 ครั้ง)':'ข้อมูลเดือน '+mLabel(STATE.month)+' (RECEIPT, DISTRIBUTION, INVENTORY นับที่ส่งในเดือนนี้ · DRUG LIST, PURCHASE PLAN ส่งครั้งเดียวในปีงบถือว่าส่งแล้ว)';
   const INFO=t=>[[t],['ช่วงข้อมูล',PER],['ข้อมูล ณ',DB.asof||''],['“ตามเวลา”','ส่ง RECEIPT, DISTRIBUTION, INVENTORY ครบทุกเดือน'+(DB.required&&DB.required.length?(DB.required.length===1?' (เดือน '+mLabel(DB.required[0])+')':' ตั้งแต่ '+mLabel(DB.required[0])+' ถึง '+mLabel(DB.required[DB.required.length-1])):'')+' และส่ง DRUG LIST, PURCHASE PLAN อย่างน้อย 1 ครั้ง · นับทั้งปีเสมอ (เดือนตัดยอด '+(DB.cutoff?mLabel(DB.cutoff):'–')+')'],['ที่มา',(DB.fname||'')+' · นับเฉพาะ รพ. สังกัด สป.'],[]];
   const mk=(t,rowsJ)=>{const info=INFO(t);const w=XLSX.utils.aoa_to_sheet(info);XLSX.utils.sheet_add_json(w,rowsJ,{origin:'A'+(info.length+1)});
     const rg=XLSX.utils.decode_range(w['!ref']);rg.s.r=info.length;w['!autofilter']={ref:XLSX.utils.encode_range(rg)};w['!cols']=[10,14,12,34,10,14,10,13,11,10,10,14,12].map(x=>({wch:x}));return w;};
@@ -803,7 +805,7 @@ function buildPublicHtml(){
   return h;
 }
 /* ---------- ด่านตรวจก่อนเผยแพร่ (ต้องผ่านก่อนจึงสร้าง report-5files.html ได้) ---------- */
-const UPD_VER='report5-updater v2.0 (9 ธ.ค. 2569)',N_HOSP=904;
+const UPD_VER='report5-updater v2.1 (15 ธ.ค. 2569)',N_HOSP=904;
 function stampHtml(h){return h.replace('<head>',()=>`<head>\n<meta name="dmsic-build" content="${UPD_VER} · ข้อมูล ณ ${DB.asof||'-'} · สร้างเมื่อ ${new Date().toISOString()}">`);}
 function gateReport(html){
   const R=[],Y=[],OK=[];const keep=STATE.month;STATE.month='ALL';
