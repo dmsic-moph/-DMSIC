@@ -209,13 +209,14 @@ function badges(it){const o=[];
   if(it.mfr===0) o.push(`<span class="b zero">ยังไม่จับคู่กับ TMT</span>`); else if(it.mfr===1) o.push(`<span class="b one">ผู้ผลิตรายเดียว</span>`); else o.push(`<span class="b">ผู้ผลิต ${it.mfr} ราย</span>`);
   if((PR[it.id]||[]).length) o.push(`<span class="b price">มีราคากลาง</span>`);   if(it.rev&&it.tpu) o.push(`<span class="b revb" title="ยี่ห้อที่แสดงจับคู่โดยระบบ ยังไม่ได้ตรวจยืนยันรายยี่ห้อว่าตรงเงื่อนไขในบัญชี">⚠ โปรดตรวจยี่ห้อก่อนใช้</span>`);
   if(it.ctrl) o.push(`<span class="b">${esc(it.ctrl)}</span>`); return o.join("")}
+const CHK_T={"261984":1,"262030":1,"256535":1,"262011":1},CHK_MSG="TMT ระบุความแรงเป็น mg ซึ่งน่าจะเป็น mcg · เว็บแสดงตามข้อมูล TMT และแก้เองไม่ได้ โปรดตรวจสอบฉลากหรือทะเบียนยาก่อนนำไปใช้";const chkTag=c=>CHK_T[c]?`<span class="b revb" title="${CHK_MSG}">⚠ ตรวจสอบความแรงก่อนใช้</span>`:"";
 const TCOLS=["TPUCode","ชื่อการค้า","ผู้ผลิต","ความแรง","รูปแบบ","GPUCode","GPU (FSN)"];
-function tpuRow(b,extra="",brk=false){return `<tr${brk?' class="brk"':''}>${extra}<td class="num">${esc(b[0])}${copyBtn(b[0])}</td><td>${esc(b[1])}</td><td>${esc(b[2])}</td><td>${esc(b[3])}</td><td>${esc(b[4])}</td><td class="num">${esc(b[5])}${copyBtn(b[5])}</td><td>${esc(b[6])}</td></tr>`}
+function tpuRow(b,extra="",brk=false){return `<tr${brk?' class="brk"':''}>${extra}<td class="num">${esc(b[0])}${copyBtn(b[0])}</td><td>${esc(b[1])}${chkTag(b[0])}</td><td>${esc(b[2])}</td><td>${esc(b[3])}</td><td>${esc(b[4])}</td><td class="num">${esc(b[5])}${copyBtn(b[5])}</td><td>${esc(b[6])}</td></tr>`}
 function brandTable(it,mode,f){
   f=norm(f); const bl=(B[it.id]||[]).filter(b=>!f||norm(b.join(" ")).includes(f));
   if(!bl.length) return `<div class="empty">ไม่พบรายการ</div>`;
   if(mode==="GPU"){const g=new Map();bl.forEach(b=>{if(!g.has(b[5]))g.set(b[5],{fsn:b[6],n:0,m:new Set()});const x=g.get(b[5]);x.n++;x.m.add(b[2])});
-    return `<table><thead><tr><th>GPUCode</th><th>GPU (FSN)</th><th>TPU</th><th>ผู้ผลิต</th></tr></thead><tbody>${[...g].sort((a,b)=>b[1].n-a[1].n).map(([c,x])=>`<tr><td class="num">${esc(c)}${copyBtn(c)}</td><td>${esc(x.fsn)}</td><td class="num">${x.n}</td><td class="num">${x.m.size}</td></tr>`).join("")}</tbody></table>`}
+    return `<table><thead><tr><th>GPUCode</th><th>GPU (FSN)</th><th>TPU</th><th>ผู้ผลิต</th></tr></thead><tbody>${[...g].sort((a,b)=>b[1].n-a[1].n).map(([c,x])=>`<tr><td class="num">${esc(c)}${copyBtn(c)}</td><td>${esc(x.fsn)}${chkTag(c)}</td><td class="num">${x.n}</td><td class="num">${x.m.size}</td></tr>`).join("")}</tbody></table>`}
   const head=`<thead><tr>${TCOLS.map(c=>`<th>${c}</th>`).join("")}</tr></thead>`;
   const cnt={};bl.forEach(b=>cnt[b[5]]=(cnt[b[5]]||0)+1);
   const sorted=[...bl].sort((a,b)=>cnt[b[5]]-cnt[a[5]]||a[6].localeCompare(b[6])||a[1].localeCompare(b[1]));
@@ -230,6 +231,7 @@ function body(it){
     if(it.neg) h+=`<div class="long neg"><div class="k">ราคาที่ต่อรองได้ (NLEM 2569)</div><div class="v">${esc(it.neg)}</div></div>`;
     if(pl.length) h+=`<div class="tw" style="max-height:260px"><table><thead><tr><th>ราคากลาง 2569: รายการ</th><th>รูปแบบ/ความแรง</th><th>หน่วย</th><th style="text-align:right">ราคา (บาท)</th></tr></thead><tbody>${pl.map(p=>`<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td><td>${p[3]==null?"—":esc(p[2])}</td><td class="num" style="text-align:right">${p[3]==null?'<span class="muted">ตามที่ สนง.อย. กำหนด</span>':Number(p[3]).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})}${p[4]?`<div class="eff">${esc(p[4])}</div>`:""}</td></tr>`).join("")}</tbody></table></div>`;}
   if(it.tpu){const m=F.code==="GPU"?"GPU":"TPU";
+    if((B[it.id]||[]).some(b=>CHK_T[b[0]])) h+=`<div class="revw">⚠ <b>ตรวจสอบความแรงก่อนใช้</b> — BETALIN-100 (TPU 261984) และ BETALIN-12 (TPU 262030): ${CHK_MSG}</div>`;
     if(it.rev) h+=`<div class="revw">⚠ <b>โปรดตรวจยี่ห้อก่อนใช้</b> — ยี่ห้อด้านล่างจับคู่โดยระบบ ยังไม่ได้ตรวจยืนยันรายยี่ห้อว่าตรงเงื่อนไขในบัญชี (${esc(it.rev)}) · ตรวจสอบฉลากหรือทะเบียนยาก่อนนำไปใช้อ้างอิง</div>`;
     h+=`<div class="tbar"><h3>ยี่ห้อในตลาด</h3><div class="seg code" data-mode="${it.id}">${["TPU","GPU"].map(v=>`<button data-m="${v}" aria-pressed="${v===m}">${v}</button>`).join("")}</div><input type="search" data-f="${it.id}" placeholder="กรองในรายการนี้" aria-label="กรองยี่ห้อ"><button class="btn" data-csv="${it.id}">ดาวน์โหลด CSV</button></div><div class="tw" data-tb="${it.id}">${brandTable(it,m,"")}</div>`}
   else h+=`<div class="tbar"><h3>ยี่ห้อในตลาด</h3></div><div class="empty">ยังไม่ได้จับคู่ผลิตภัณฑ์ใน TMT สำหรับรายการนี้ (อาจมีใน TMT ภายใต้ชื่อหรือรูปแบบที่ต่างออกไป)</div>`;
